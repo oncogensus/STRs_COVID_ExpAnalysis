@@ -55,12 +55,12 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 fmt_pval <- function(x) {
   ifelse(is.na(x), "-",
          ifelse(x < 0.001, formatC(x, format = "e", digits = 1),
-                ifelse(x < 0.05, sprintf("%.3f", x), sprintf("%.2f", x))))
+                sprintf("%.3f", x)))
 }
 
-fmt_num <- function(x, d = 2) ifelse(is.na(x), "-", formatC(x, format = "f", digits = d))
+fmt_num <- function(x, d = 3) ifelse(is.na(x), "-", formatC(x, format = "f", digits = d))
 
-fmt_or_ci <- function(or, lo, hi, d = 2) {
+fmt_or_ci <- function(or, lo, hi, d = 3) {
   ifelse(is.na(or), "-", sprintf("%s (%s\u2013%s)", fmt_num(or, d), fmt_num(lo, d), fmt_num(hi, d)))
 }
 
@@ -75,6 +75,32 @@ split_med <- function(s) trimws(sub("\\s*\\[.*$", "", s))
 split_iqr <- function(s) {
   out <- trimws(sub("^[^[]*", "", s))
   ifelse(is.na(s) | !grepl("\\[", s), "", out)
+}
+
+# Reformat a "lower-upper" IQR span to three decimals, keeping the brackets.
+fmt_iqr <- function(s) {
+  vapply(s, function(z) {
+    if (is.na(z) || z == "" || !grepl("\\[", z)) return(z)
+    inner <- gsub("\\[|\\]", "", z)
+    v <- suppressWarnings(as.numeric(strsplit(inner, "-", fixed = TRUE)[[1]]))
+    v <- v[!is.na(v)]
+    if (length(v) < 2) return(z)
+    sprintf("[%.3f-%.3f]", v[1], v[length(v)])
+  }, character(1))
+}
+
+# Human-readable labels for the raw (gse, intervention) context names.
+contrast_labels <- c(
+  "GSE157103: COVID_ICU_vs_NonICU" = "GSE157103: COVID-19 ICU vs non-ICU",
+  "GSE157103: HFD45_ajustado_ICU"  = "GSE157103: HFD-45 adjusted for ICU",
+  "GSE183533: COVID_vs_CONTROL"    = "GSE183533: Fatal COVID-19 vs uninfected control",
+  "GSE188847: COVID_vs_CONTROL"    = "GSE188847: COVID-19 vs uninfected control",
+  "GSE188847: ICUVENT_vs_CONTROL"  = "GSE188847: COVID-19 IMV vs uninfected control"
+)
+label_context <- function(x) {
+  out <- unname(contrast_labels[x])
+  out[is.na(out)] <- x[is.na(out)]
+  out
 }
 
 # Width of the IQR interval (upper - lower). 0 = no variance (proxy), NA = missing.
@@ -154,7 +180,7 @@ if (!is.null(gmw)) {
       Group = c("Survivors", "Fatal COVID-19 cases"),
       N = c(gmw$n_survivors[1], gmw$n_fatal[1]),
       Median = split_med(med),
-      IQR = split_iqr(med),
+      IQR = fmt_iqr(split_iqr(med)),
       Sig = c(sig_stars(gmw$p[1], NA_real_), ""),
       `P (nominal)` = c(fmt_pval(gmw$p[1]), "")
     )
@@ -204,12 +230,12 @@ dc <- read_csv_safe(file.path(results_dir, "burden_deg_mw.csv"))
 if (!is.null(dc)) {
   p_adj <- if ("p_adj" %in% names(dc)) dc$p_adj else p.adjust(dc$p, method = "BH", n = sum(!is.na(dc$p)))
   pc <- data.table(
-    Context = dc$context,
+    Context = label_context(dc$context),
     `N (survivors/fatal)` = paste0(dc$n_survivors, "/", dc$n_fatal),
     s_med = split_med(dc$survivors_median_IQR),
-    s_iqr = split_iqr(dc$survivors_median_IQR),
+    s_iqr = fmt_iqr(split_iqr(dc$survivors_median_IQR)),
     f_med = split_med(dc$fatal_median_IQR),
-    f_iqr = split_iqr(dc$fatal_median_IQR),
+    f_iqr = fmt_iqr(split_iqr(dc$fatal_median_IQR)),
     Sig = sig_stars(dc$p, p_adj),
     `P (nominal)` = ifelse(is.na(dc$p), "Not estimable", fmt_pval(dc$p)),
     FDR = ifelse(is.na(dc$p), "-", fmt_pval(p_adj))
@@ -217,7 +243,7 @@ if (!is.null(dc)) {
   # Keep all DEG contexts (incl. those without variance in a group); IQR shown blank when missing.
   gtC <- pc %>%
     gt(rowname_col = "Context") %>%
-    tab_header(title = md("**Relative burden within DEGs by intervention**")) %>%
+    tab_header(title = md("**Relative burden within DEGs by study and contrast**")) %>%
     tab_stubhead(label = "C") %>%
     tab_spanner(label = "Survivors", columns = c(s_med, s_iqr)) %>%
     tab_spanner(label = "Fatal COVID-19 cases", columns = c(f_med, f_iqr)) %>%
@@ -239,9 +265,9 @@ if (!is.null(dr)) {
     Region = dr$region,
     `N (survivors/fatal)` = paste0(dr$n_survivors, "/", dr$n_fatal),
     s_med = split_med(dr$survivors_median_IQR),
-    s_iqr = split_iqr(dr$survivors_median_IQR),
+    s_iqr = fmt_iqr(split_iqr(dr$survivors_median_IQR)),
     f_med = split_med(dr$fatal_median_IQR),
-    f_iqr = split_iqr(dr$fatal_median_IQR),
+    f_iqr = fmt_iqr(split_iqr(dr$fatal_median_IQR)),
     Sig = ifelse(dr$not_estimable, "", sig_stars(dr$p, p_adj)),
     `P (nominal)` = ifelse(dr$not_estimable, "Not estimable", fmt_pval(dr$p)),
     FDR = ifelse(dr$not_estimable, "-", fmt_pval(p_adj))
@@ -256,6 +282,10 @@ if (!is.null(dr)) {
     cols_label(`N (survivors/fatal)` = "N (survivors/fatal)",
                s_med = "Median", s_iqr = "IQR", f_med = "Median", f_iqr = "IQR",
                Sig = "", `P (nominal)` = md("*P* (nominal)"), FDR = "FDR") %>%
+    tab_footnote(
+      footnote = "N < 136/32 reflects individuals lacking STR observations in these regions.",
+      locations = cells_column_labels(columns = `N (survivors/fatal)`)
+    ) %>%
     style_gt() %>%
     bold_sig()
 }
