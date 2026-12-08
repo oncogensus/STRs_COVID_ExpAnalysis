@@ -174,10 +174,9 @@ df_friendly[, metric := case_when(
   metric == "1 Cluster(s)"   ~ "1 Cluster",
   TRUE                       ~ metric
 )]
-# One decimal by default; three decimals for the small-noise tiers and the
-# individual outlier events, where the value would otherwise round to 0.0%.
-df_friendly[, dec := ifelse(
-  category == "Noise Tiers" | metric == "Individual outlier events", 3, 1)]
+# Precision follows magnitude: one decimal for percentages >= 1%, three
+# decimals below 1% so small values do not round to 0.0%.
+df_friendly[, dec := ifelse(percentage < 1, 3, 1)]
 df_friendly[, percentage_str := paste0(
   mapply(function(v, d) sprintf(paste0("%.", d, "f"), v), percentage, dec),
   "%")]
