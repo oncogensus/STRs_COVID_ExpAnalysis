@@ -10,7 +10,7 @@
 #     D - Relative burden per genomic region
 #   Panels report nominal P; a Benjamini-Hochberg FDR is shown for B, C and D
 #   (Panel A is a single comparison, nominal only). Rows without variance in
-#   both groups (IQR span = 0) are omitted. Style matches the other
+#   both groups are shown with a blank IQR. Style matches the other
 #   supplementary tables.
 #
 # INPUTS (via command-line arguments)
@@ -132,12 +132,12 @@ bold_sig <- function(g) {
 
 # Table legends are NOT embedded in the HTML; they are written to legends.md
 # so they can be placed manually in the manuscript.
-leg_A <- "Mann\u2013Whitney U test (single comparison; no multiple-testing correction)."
-leg_B <- "Outcome: fatal COVID-19 (1) vs survivor (0). Relative burden per 1 percentage point; age per year; sex (male vs female); PC1 per standard deviation. Firth's penalized likelihood. FDR: BH across the four non-intercept predictors."
-leg_C <- "Mann\u2013Whitney U per context (all DEGs and each intervention). \u201CNot estimable\u201D = no outlier STRs within that DEG context. Contexts without variance in both groups (IQR span = 0) were omitted. FDR: BH across all DEG contexts."
-leg_D <- "Mann\u2013Whitney U per genomic region. \u201CNot estimable\u201D = no outlier STRs detected in that region. Regions without variance in both groups (IQR span = 0) were omitted. FDR: BH across estimable regions."
-leg_shared <- "DEG, differentially expressed gene; IQR, interquartile range; BH, Benjamini\u2013Hochberg; OR, odds ratio; CI, confidence interval; PC1, first ancestry principal component."
-leg_sig <- "Significance: ** P < 0.05 (FDR); * P < 0.05 (nominal, uncorrected)."
+leg_A <- "Two-sided Mann\u2013Whitney U test of global relative burden between survivors and fatal cases. BH correction was applied over a family of one, leaving the nominal P unchanged."
+leg_B <- "Firth penalized logistic regression of fatal COVID-19 (1) vs survivor (0) on relative burden per 1 percentage point, age per year, sex (male vs female) and PC1 per standard deviation. FDR: BH across the four non-intercept predictors. The wide CI for relative burden reflects both the small number of fatal events (n = 32) and the near-zero variance of the burden metric."
+leg_C <- "Relative within-DEG burden was compared by two-sided Mann\u2013Whitney U test within each study\u2013contrast pair (gse \u00d7 intervention) and for the union of all DEG sources. \u201CNot estimable\u201D marks contexts for which the test returned no P-value. BH correction was applied across estimable contexts."
+leg_D <- "Relative burden was compared per genomic region by two-sided Mann\u2013Whitney U test. \u201CNot estimable\u201D marks regions for which the test returned no P-value. N varies because not all participants had eligible STR observations in every region. BH correction was applied across estimable regions."
+leg_shared <- "BH, Benjamini\u2013Hochberg; CI, confidence interval; DEG, differentially expressed gene; FDR, false discovery rate; IQR, interquartile range; OR, odds ratio; PC1, first ancestry principal component; SD, standard deviation; STR, short tandem repeat; WGS, whole-genome sequencing."
+leg_sig <- "Significance: ** adjusted P < 0.05 (FDR); * nominal P < 0.05 (uncorrected). All P-values are exploratory; no association survived BH correction."
 
 cat("--- Supplementary burden tables ---\n")
 
