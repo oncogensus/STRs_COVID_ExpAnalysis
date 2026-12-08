@@ -174,7 +174,14 @@ df_friendly[, metric := case_when(
   metric == "1 Cluster(s)"   ~ "1 Cluster",
   TRUE                       ~ metric
 )]
-df_friendly[, percentage_str := paste0(sprintf("%.3f", percentage), "%")]
+# One decimal by default; three decimals for the small-noise tiers and the
+# individual outlier events, where the value would otherwise round to 0.0%.
+df_friendly[, dec := ifelse(
+  category == "Noise Tiers" | metric == "Individual outlier events", 3, 1)]
+df_friendly[, percentage_str := paste0(
+  mapply(function(v, d) sprintf(paste0("%.", d, "f"), v), percentage, dec),
+  "%")]
+df_friendly[, dec := NULL]
 
 pub_gt <- df_friendly %>%
   group_by(category) %>%
