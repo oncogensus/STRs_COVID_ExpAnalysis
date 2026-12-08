@@ -127,9 +127,14 @@ outlier_counts[, category := "Outlier Frequency"]
 outlier_counts[, percentage := round(raw_value / n_eligible * 100, 3)]
 
 # Individual outlier events: split the semicolon-separated outlier_samples
-# field. Each flag is one participant-locus event; 179 events at 175 loci.
-event_strings <- signal_data[n_outliers > 0 & !is.na(outlier_samples) &
-                             nzchar(outlier_samples)]$outlier_samples
+# field. The field is repeated on every sample-locus row of a given STR, so
+# count it ONCE per locus (unique STRs_ID), not once per observation. Each
+# flag is one participant-locus event (179 events at 175 loci in this cohort).
+outlier_loci <- unique(
+  signal_data[n_outliers > 0 & !is.na(outlier_samples) & nzchar(outlier_samples)],
+  by = "STRs_ID"
+)
+event_strings <- outlier_loci$outlier_samples
 n_events <- if (length(event_strings) == 0) 0L else
   sum(lengths(strsplit(event_strings, ";", fixed = TRUE)))
 event_row <- data.table(
