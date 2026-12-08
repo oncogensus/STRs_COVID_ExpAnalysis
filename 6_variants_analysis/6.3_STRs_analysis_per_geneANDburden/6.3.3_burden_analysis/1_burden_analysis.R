@@ -240,7 +240,7 @@ if (has_logistf) {
       # BH-FDR across the non-intercept predictors (the intercept is not a hypothesis).
       idx <- which(fit_res$predictor != "(Intercept)")
       fit_res[, p_adj := NA_real_]
-      fit_res[idx, p_adj := p.adjust(p[idx], method = "BH")]
+      fit_res$p_adj[idx] <- p.adjust(fit_res$p[idx], method = "BH")
       print(fit_res)
     } else {
       cat("Not estimable: model did not converge.\n")
@@ -259,10 +259,17 @@ if (file.exists(path_deg_strs)) {
   deg_all <- fread(path_deg_strs)
   cat(sprintf("  STRs within DEGs (all): %d\n", uniqueN(deg_all$STRs_ID)))
 
-  contexts <- list("DEGs (all)" = unique(deg_all$STRs_ID))
-  if ("intervention" %in% names(deg_all)) {
-    for (iv in sort(unique(deg_all$intervention))) {
-      contexts[[paste0("DEGs: ", iv)]] <- unique(deg_all[intervention == iv]$STRs_ID)
+  # Union of all DEG sources, reported as its own (explicitly named) context.
+  contexts <- list("Union of all DEG sources" = unique(deg_all$STRs_ID))
+  # One context per study-contrast pair: (gse, intervention). The same contrast
+  # name in two studies (e.g. COVID_vs_CONTROL in GSE183533 and GSE188847) must
+  # not be pooled into one context.
+  if (all(c("gse", "intervention") %in% names(deg_all))) {
+    for (gse_i in sort(unique(deg_all$gse))) {
+      for (iv in sort(unique(deg_all[gse == gse_i]$intervention))) {
+        contexts[[paste0(gse_i, ": ", iv)]] <-
+          unique(deg_all[gse == gse_i & intervention == iv]$STRs_ID)
+      }
     }
   }
 
