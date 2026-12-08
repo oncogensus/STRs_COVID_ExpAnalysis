@@ -81,7 +81,7 @@ general_summary <- df_strs[, .(
 df_general <- melt(general_summary, measure.vars = c("total_obs", "with_signal", "no_signal"),
                    variable.name = "metric", value.name = "raw_value")
 df_general[, category := "General Summary"]
-df_general[, percentage := round(raw_value / first(raw_value) * 100, 2)]
+df_general[, percentage := round(raw_value / first(raw_value) * 100, 3)]
 
 # B. Cluster Distribution (signal only)
 signal_data <- df_strs[!is.na(n_clusters) & n_clusters > 0]
@@ -90,7 +90,7 @@ cluster_dist <- signal_data[, .N, by = n_clusters]
 setnames(cluster_dist, "N", "raw_value")
 cluster_dist[, metric := paste0(n_clusters, " Cluster(s)")]
 cluster_dist[, category := "Cluster Distribution"]
-cluster_dist[, percentage := round(raw_value / sum(raw_value) * 100, 2)]
+cluster_dist[, percentage := round(raw_value / sum(raw_value) * 100, 3)]
 cluster_dist <- cluster_dist[, .(category, metric, raw_value, percentage)]
 
 # C. Noise Tiers (signal only)
@@ -107,19 +107,38 @@ noise_data <- signal_data[, .(
 noise_tiers <- noise_data[, .N, by = metric]
 setnames(noise_tiers, "N", "raw_value")
 noise_tiers[, category := "Noise Tiers"]
-noise_tiers[, percentage := round(raw_value / sum(raw_value) * 100, 2)]
+noise_tiers[, percentage := round(raw_value / sum(raw_value) * 100, 3)]
 
-# D. Outlier Frequency (0 vs >0)
+# D. Outlier Frequency: observations at outlier-containing loci, plus the
+# count of individual outlier events (a different unit). Percentages use the
+# eligible observations with signal as denominator, stated in the note.
+n_eligible <- nrow(signal_data)
+
+# Observations whose locus has >=1 outlier (locus-level n_outliers replicated
+# across every observation at that locus in the catalog).
 outlier_freq <- signal_data[, .(
   has_outlier = ifelse(n_outliers > 0,
-                       "Observations with >0 Outliers",
-                       "Observations with 0 Outliers")
+                       "Observations at loci containing individual outliers",
+                       "Observations with no individual outlier event")
 )]
-
 outlier_counts <- outlier_freq[, .N, by = has_outlier]
 setnames(outlier_counts, c("has_outlier", "N"), c("metric", "raw_value"))
 outlier_counts[, category := "Outlier Frequency"]
-outlier_counts[, percentage := round(raw_value / sum(raw_value) * 100, 2)]
+outlier_counts[, percentage := round(raw_value / n_eligible * 100, 3)]
+
+# Individual outlier events: split the semicolon-separated outlier_samples
+# field. Each flag is one participant-locus event; 179 events at 175 loci.
+event_strings <- signal_data[n_outliers > 0 & !is.na(outlier_samples) &
+                             nzchar(outlier_samples)]$outlier_samples
+n_events <- if (length(event_strings) == 0) 0L else
+  sum(lengths(strsplit(event_strings, ";", fixed = TRUE)))
+event_row <- data.table(
+  category = "Outlier Frequency",
+  metric = "Individual outlier events",
+  raw_value = n_events,
+  percentage = round(n_events / n_eligible * 100, 3)
+)
+outlier_counts <- rbind(outlier_counts, event_row)
 
 # Bind all
 df_report <- rbind(df_general, cluster_dist, noise_tiers, outlier_counts)
@@ -150,7 +169,7 @@ df_friendly[, metric := case_when(
   metric == "1 Cluster(s)"   ~ "1 Cluster",
   TRUE                       ~ metric
 )]
-df_friendly[, percentage_str := paste0(round(percentage, 2), "%")]
+df_friendly[, percentage_str := paste0(sprintf("%.3f", percentage), "%")]
 
 pub_gt <- df_friendly %>%
   group_by(category) %>%
@@ -188,7 +207,7 @@ pub_gt <- df_friendly %>%
   cols_align(align = "left",   columns = c(metric)) %>%
   cols_align(align = "center", columns = c(raw_value, percentage_str)) %>%
   tab_source_note(
-    source_note = md("*Note: Signal detection and noise metrics are calculated based on DBSCAN clustering parameters.*")
+    source_note = md("*Note: Percentages use the 396,239 eligible sample-locus observations with signal as denominator. \"Observations at loci containing individual outliers\" are all observations at the loci that carry an outlier; they are not themselves outlier calls. The 179 individual outlier events occurred at 175 distinct loci (0.045% of eligible observations). Signal detection and noise metrics are based on per-locus DBSCAN clustering parameters.*")
   )
 
 out_gt_html <- file.path(out_dir, "Technical_Validation_Table.html")
