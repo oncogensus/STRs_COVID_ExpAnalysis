@@ -188,6 +188,7 @@ pub_gt <- df_friendly %>%
     raw_value     = "Absolute Frequency (n)",
     percentage_str = "Relative Frequency (%)"
   ) %>%
+  cols_hide(columns = percentage) %>%
   fmt_number(
     columns = c(raw_value),
     decimals = 0,
@@ -218,7 +219,8 @@ pub_gt <- df_friendly %>%
 out_gt_html <- file.path(out_dir, "Technical_Validation_Table.html")
 gtsave(pub_gt, out_gt_html)
 cat(sprintf("gt HTML table saved to: %s\n", out_gt_html))
-write.csv(df_friendly, sub("\\.html$", "\\.csv", out_gt_html), row.names = FALSE)
+write.csv(df_friendly[, .(category, metric, raw_value, percentage_str)],
+          sub("\\.html$", "\\.csv", out_gt_html), row.names = FALSE)
 
 # Save raw CSV for the report
 out_report_csv <- file.path(out_dir, "unified_technical_report.csv")
